@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Netlify Engine Pro v5</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --accent: #00f2fe; --bg: #020617; --card: #0f172a; }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg); color: white; min-height: 100vh;
+            display: flex; justify-content: center; align-items: center; margin: 0;
+        }
+        .main-card {
+            background: var(--card); border: 1px solid rgba(255,255,255,0.1);
+            padding: 2.5rem; border-radius: 32px; width: 100%; max-width: 450px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); text-align: center;
+        }
+        .title { font-size: 1.8rem; font-weight: 800; margin-bottom: 0.5rem; background: linear-gradient(to right, #00f2fe, #4facfe); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { color: #64748b; font-size: 0.9rem; margin-bottom: 2rem; }
+        
+        .input-group { text-align: left; margin-bottom: 1.5rem; }
+        .input-group label { display: block; font-size: 0.75rem; font-weight: 600; color: #94a3b8; margin-bottom: 0.5rem; text-transform: uppercase; }
+        .input-group input {
+            width: 100%; background: #1e293b; border: 1px solid #334155; padding: 12px 16px;
+            border-radius: 12px; color: white; font-size: 0.95rem; box-sizing: border-box; transition: 0.3s;
+        }
+        .input-group input:focus { border-color: var(--accent); outline: none; background: #0f172a; }
+
+        .upload-box {
+            border: 2px dashed #334155; border-radius: 20px; padding: 40px 20px;
+            cursor: pointer; transition: 0.3s; margin-bottom: 2rem; background: rgba(255,255,255,0.02);
+        }
+        .upload-box:hover { border-color: var(--accent); background: rgba(0,242,254,0.05); }
+        .upload-box i { font-size: 2.5rem; color: var(--accent); margin-bottom: 10px; }
+
+        .btn-deploy {
+            width: 100%; background: var(--accent); color: #020617; border: none;
+            padding: 16px; border-radius: 14px; font-weight: 800; font-size: 1rem;
+            cursor: pointer; transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .btn-deploy:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,242,254,0.3); }
+        .btn-deploy:disabled { opacity: 0.5; cursor: wait; }
+
+        /* MODAL BERHASIL */
+        #successOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(2, 6, 23, 0.95); display: none;
+            justify-content: center; align-items: center; z-index: 100; backdrop-filter: blur(10px);
+        }
+        .success-card {
+            background: #1e293b; padding: 3rem; border-radius: 30px; border: 1px solid var(--accent);
+            text-align: center; max-width: 400px; animation: scaleUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes scaleUp { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .success-card i { font-size: 4rem; color: #22c55e; margin-bottom: 1rem; }
+        .success-card h2 { margin: 0; font-size: 1.5rem; }
+        .link-box {
+            background: #0f172a; padding: 12px; border-radius: 12px; margin: 1.5rem 0;
+            word-break: break-all; border: 1px solid #334155; font-size: 0.9rem;
+        }
+        .btn-close { background: transparent; border: 1px solid #334155; color: #94a3b8; padding: 10px 20px; border-radius: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="main-card">
+    <div class="title">DEPLOY PRO v5</div>
+    <div class="subtitle">Kelola deployment website kamu secara instan</div>
+
+    <div class="input-group">
+        <label>Nama Website (Custom Subdomain)</label>
+        <input type="text" id="siteName" placeholder="Contoh: porto-gua-2025">
+    </div>
+
+    <div class="upload-box" onclick="document.getElementById('fileInput').click()">
+        <i class="fas fa-cloud-arrow-up"></i>
+        <div id="fileStatus" style="font-weight: 600;">Pilih File atau ZIP</div>
+        <div id="fileList" style="font-size: 0.75rem; color: #64748b; margin-top: 5px;">Bisa file HTML, CSS, JS, TXT</div>
+        <input type="file" id="fileInput" multiple style="display: none;" onchange="handleFiles(this.files)">
+    </div>
+
+    <button class="btn-deploy" id="btnAction" onclick="launch()">
+        <i class="fas fa-paper-plane"></i> LUNCURKAN WEBSITE
+    </button>
+</div>
+
+<div id="successOverlay">
+    <div class="success-card">
+        <i class="fas fa-check-circle"></i>
+        <h2>Berhasil Mendeploy!</h2>
+        <p style="color: #94a3b8;">Website kamu sekarang sudah online.</p>
+        <div class="link-box" id="resultLink"></div>
+        <button class="btn-deploy" style="margin-bottom: 10px;" onclick="window.open(document.getElementById('resultLink').innerText, '_blank')">
+            BUKA WEBSITE <i class="fas fa-external-link-alt"></i>
+        </button>
+        <button class="btn-close" onclick="document.getElementById('successOverlay').style.display='none'">Tutup</button>
+    </div>
+</div>
+
+<script>
+    // TOKEN TETAP DI SINI, TAPI TIDAK ADA DI UI
+    const TOKEN = "Nfp_Ft6YhqanTGANCigDSvcATUuNmafo1u9gc6ff";
+    let filesToDeploy = [];
+
+    function handleFiles(files) {
+        filesToDeploy = Array.from(files);
+        document.getElementById('fileStatus').innerText = `${filesToDeploy.length} File Siap!`;
+    }
+
+    async function launch() {
+        if (filesToDeploy.length === 0) return alert("Masukan file dulu bro!");
+        
+        const btn = document.getElementById('btnAction');
+        const siteName = document.getElementById('siteName').value.trim();
+        
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Memproses...`;
+
+        try {
+            let content;
+            if (filesToDeploy.length === 1 && filesToDeploy[0].name.endsWith('.zip')) {
+                content = filesToDeploy[0];
+            } else {
+                const zip = new JSZip();
+                filesToDeploy.forEach(f => zip.file(f.name, f));
+                content = await zip.generateAsync({type: "blob"});
+            }
+
+            // Request ke Netlify
+            const url = siteName ? `https://api.netlify.com/api/v1/sites?name=${siteName}` : 'https://api.netlify.com/api/v1/sites';
+            
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/zip' },
+                body: content
+            });
+
+            const data = await res.json();
+
+            if (res.ok) {
+                // Tampilkan Dashboard Berhasil
+                document.getElementById('resultLink').innerText = data.ssl_url;
+                document.getElementById('successOverlay').style.display = 'flex';
+                
+                // Efek Perayaan
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+            } else {
+                alert("Error: " + data.message);
+            }
+        } catch (e) {
+            alert("Terjadi kesalahan koneksi.");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fas fa-paper-plane"></i> LUNCURKAN WEBSITE`;
+        }
+    }
+</script>
+
+</body>
+</html>
